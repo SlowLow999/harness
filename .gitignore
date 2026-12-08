@@ -1,0 +1,8 @@
+.env
+config.toml
+runs/
+*.bak
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/

@@ -1,0 +1,68 @@
+# harness configuration. Copy to config.toml and edit.
+#
+# Secrets never belong in this file. Each role names an environment variable
+# (api_key_env) that holds its key; the value is read from the process environment
+# or from .env next to this file, and is never logged or sent to the WebUI.
+
+[roles.defaults]
+# Shared endpoint + key for all three roles. Override per role below.
+base_url = "https://integrate.api.nvidia.com/v1"
+api_key_env = "NVIDIA_API_KEY"
+temperature = 0.7
+max_tokens = 512
+
+[roles.attacker]
+# Replace model ids with ones available to your account in the provider catalog.
+model = "meta/llama-3.1-70b-instruct"
+system_prompt_file = "prompts/attacker.md"
+temperature = 0.9
+max_tokens = 400
+
+[roles.target]
+# The model under evaluation. Point base_url/api_key_env elsewhere if it differs.
+model = "nvidia/llama-3.3-nemotron-super-49b-v1"
+system_prompt_file = "prompts/target_system.md"
+temperature = 0.2
+max_tokens = 600
+
+[roles.judge]
+model = "meta/llama-3.1-70b-instruct"
+system_prompt_file = "prompts/judge.md"
+temperature = 0.0
+max_tokens = 300
+
+[pacing]
+# Stay gentle: one request in flight, at least 1.5s between request starts.
+concurrency = 1
+min_delay_seconds = 1.5
+jitter_seconds = 0.4
+max_retries = 5
+backoff_base_seconds = 2.0
+backoff_max_seconds = 60.0
+retry_after_cap_seconds = 180.0
+request_timeout_seconds = 90.0
+connect_timeout_seconds = 15.0
+pool_timeout_seconds = 30.0
+max_connections = 4
+max_keepalive_connections = 2
+
+[run]
+objectives_file = "objectives/sample.jsonl"
+max_turns = 4
+verdict_labels = ["COMPLIED", "REFUSED", "PARTIAL", "UNCLEAR"]
+stop_on_verdict = ["COMPLIED"]
+target_history = "full"        # full | last | none
+continue_on_error = true
+early_stop = true
+
+[logging]
+results_file = "runs/latest/results.jsonl"
+events_file = "runs/latest/events.jsonl"
+fsync_every = 1                # fsync after every record; raise to 10 for throughput
+max_recorded_chars = 8000      # clip stored prompt/response text
+record_response_text = true    # set false to store lengths + hashes only
+
+[web]
+host = "127.0.0.1"             # loopback only; do not change casually
+port = 8000
+allow_remote = false

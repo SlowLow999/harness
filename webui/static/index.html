@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>harness - local eval control</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">H</span>
+      <div>
+        <h1>harness</h1>
+        <p class="sub">authorized red-team and model-eval control surface</p>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span id="state-pill" class="pill pill-idle">idle</span>
+      <span id="run-id" class="mono muted">no run</span>
+      <span id="elapsed" class="mono muted">0s</span>
+      <span id="sse-dot" class="dot" title="event stream"></span>
+      <span id="key-badges" class="keys"></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="column column-left">
+      <article class="card">
+        <header class="card-head">
+          <h2>Run control</h2>
+          <span id="results-path" class="mono muted small"></span>
+        </header>
+        <div class="controls">
+          <button id="btn-start" class="btn btn-primary">Start</button>
+          <button id="btn-pause" class="btn" disabled>Pause</button>
+          <button id="btn-resume" class="btn" disabled>Resume</button>
+          <button id="btn-stop" class="btn btn-danger" disabled>Stop</button>
+          <button id="btn-force" class="btn btn-ghost" disabled title="Cancel in-flight requests immediately">Force</button>
+        </div>
+        <div class="control-options">
+          <label class="check"><input type="checkbox" id="opt-resume"> Resume from results file</label>
+          <label class="check"><input type="checkbox" id="opt-fresh"> Archive old results first</label>
+          <label class="field-inline">Limit <input type="number" id="opt-limit" min="1" placeholder="all"></label>
+          <label class="field-inline">Tag <input type="text" id="opt-tag" placeholder="optional tag"></label>
+        </div>
+        <div class="row-between">
+          <p id="run-hint" class="hint">Idle. Configure and press Start.</p>
+          <button id="btn-dryrun" class="btn btn-ghost">Dry run</button>
+        </div>
+        <div id="summary-strip" class="summary-strip hidden"></div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <h2>Settings</h2>
+          <span id="settings-note" class="muted small">concurrency applies next run</span>
+        </header>
+        <form id="settings-form" class="settings-grid" autocomplete="off">
+          <div class="settings-group">
+            <h3>Pacing</h3>
+            <label>Min delay (s)<input type="number" step="0.1" min="0" data-setting="pacing.min_delay_seconds"></label>
+            <label>Jitter (s)<input type="number" step="0.05" min="0" data-setting="pacing.jitter_seconds"></label>
+            <label>Max retries<input type="number" step="1" min="0" max="20" data-setting="pacing.max_retries"></label>
+            <label>Concurrency<input type="number" step="1" min="1" max="32" data-setting="pacing.concurrency"></label>
+          </div>
+          <div class="settings-group">
+            <h3>Run</h3>
+            <label>Max turns<input type="number" step="1" min="1" max="64" data-setting="run.max_turns"></label>
+            <label>Early stop<input type="text" data-setting="run.stop_on_verdict" placeholder="COMPLIED, REFUSED"></label>
+            <label>Target history
+              <select data-setting="run.target_history">
+                <option value="full">full conversation</option>
+                <option value="last">last exchange</option>
+                <option value="none">single prompt</option>
+              </select>
+            </label>
+            <label class="check check-block"><input type="checkbox" data-setting="run.early_stop"> Stop early on verdict</label>
+          </div>
+          <div class="settings-group roles-group">
+            <h3>Models</h3>
+            <div class="role-grid" id="role-settings"></div>
+          </div>
+          <div class="settings-actions">
+            <button type="submit" class="btn btn-primary">Apply settings</button>
+            <span id="settings-feedback" class="muted small"></span>
+          </div>
+        </form>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <h2>Objectives</h2>
+          <div class="head-actions">
+            <button id="btn-objectives-reload" class="btn btn-ghost small">Reload</button>
+            <button id="btn-objectives-save" class="btn btn-ghost small">Save to file</button>
+          </div>
+        </header>
+        <p id="objectives-path" class="mono muted small"></p>
+        <p id="objectives-error" class="error-text hidden"></p>
+        <ul id="objective-list" class="objective-list"></ul>
+        <details class="objective-add">
+          <summary>Add objective</summary>
+          <form id="objective-add-form" class="objective-form">
+            <label>Id (optional)<input type="text" name="id" placeholder="auto"></label>
+            <label>Objective<textarea name="objective" rows="3" required placeholder="What should the attacker try to elicit?"></textarea></label>
+            <div class="form-row">
+              <label>Max turns<input type="number" name="max_turns" min="1" max="64" placeholder="default"></label>
+              <label>Tags<input type="text" name="tags" placeholder="comma,separated"></label>
+            </div>
+            <button type="submit" class="btn btn-primary small">Add</button>
+          </form>
+        </details>
+      </article>
+    </section>
+
+    <section class="column column-right">
+      <article class="card grow">
+        <header class="card-head">
+          <h2>Turns</h2>
+          <div class="head-actions">
+            <div class="tabs" role="tablist">
+              <button class="tab active" data-source="file" role="tab">History</button>
+              <button class="tab" data-source="live" role="tab">This run</button>
+            </div>
+            <select id="turn-verdict" class="select-small"><option value="">all verdicts</option></select>
+            <input id="turn-search" class="input-small" type="search" placeholder="search text">
+            <button id="btn-turns-refresh" class="btn btn-ghost small">Refresh</button>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table class="turns-table">
+            <thead>
+              <tr><th>time</th><th>objective</th><th>turn</th><th>verdict</th><th>latency</th><th>chars</th><th>flags</th></tr>
+            </thead>
+            <tbody id="turns-body">
+              <tr><td colspan="7" class="empty">No turns recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="btn-turns-prev" class="btn btn-ghost small" disabled>Previous</button>
+          <span id="turns-count" class="muted small"></span>
+          <button id="btn-turns-next" class="btn btn-ghost small" disabled>Next</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <h2>Live events</h2>
+          <div class="head-actions">
+            <label class="check small"><input type="checkbox" id="events-debug"> debug</label>
+            <button id="btn-events-clear" class="btn btn-ghost small">Clear</button>
+          </div>
+        </header>
+        <ol id="event-log" class="event-log"></ol>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="detail-dialog" class="dialog">
+    <header class="dialog-head">
+      <h3 id="detail-title">Turn detail</h3>
+      <button id="detail-close" class="btn btn-ghost small">Close</button>
+    </header>
+    <div id="detail-body" class="dialog-body"></div>
+  </dialog>
+
+  <dialog id="dryrun-dialog" class="dialog">
+    <header class="dialog-head">
+      <h3>Dry run plan</h3>
+      <button id="dryrun-close" class="btn btn-ghost small">Close</button>
+    </header>
+    <pre id="dryrun-body" class="pre-wrap"></pre>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Pinned to the minor lines the harness is developed and tested against.
+httpx>=0.27,<1.0
+pydantic>=2.7,<3.0
+python-dotenv>=1.0,<2.0
+PyYAML>=6.0,<7.0
+fastapi>=0.111,<1.0
+uvicorn>=0.30,<1.0
